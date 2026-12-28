@@ -101,6 +101,12 @@ function secretMatches(provided: string | null, expected: string): boolean {
  *     sink: new BigQuerySink(),
  *     secret: process.env.ANALYTICS_API_SECRET,
  *   })
+ *
+ * `event_id` and `tenant_id` are removed from every event of every request,
+ * with or without the secret. A browser could otherwise overwrite the dedupe
+ * key or write rows as another tenant, and a shared secret does not say which
+ * tenant its holder may write for. A server that needs either calls
+ * BigQuerySink itself.
  */
 export function createIngestHandler(options: IngestHandlerOptions) {
   const {
@@ -222,19 +228,22 @@ export function createIngestHandler(options: IngestHandlerOptions) {
       return Response.json({ error: 'invalid JSON body' }, { status: 400 })
     }
 
-    const events = body?.events
-    if (!Array.isArray(events) || events.length === 0) {
+    const received = body?.events
+    if (!Array.isArray(received) || received.length === 0) {
       return Response.json({ error: '`events` must be a non-empty array' }, { status: 400 })
     }
-    if (events.length > maxEvents) {
+    if (received.length > maxEvents) {
       return Response.json(
-        { error: `too many events: ${events.length} > ${maxEvents}` },
+        { error: `too many events: ${received.length} > ${maxEvents}` },
         { status: 413 }
       )
     }
-    if (events.some((e) => typeof e?.event_name !== 'string' || !e.event_name)) {
+    if (received.some((e) => typeof e?.event_name !== 'string' || !e.event_name)) {
       return Response.json({ error: 'every event needs an event_name' }, { status: 400 })
     }
+
+    // Never taken from a request body, on either path (see above).
+    const events: AnalyticsEvent[] = received.map(({ event_id, tenant_id, ...event }) => event)
 
     let stamped: AnalyticsEvent[]
     if (trusted) {

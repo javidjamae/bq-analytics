@@ -3,6 +3,25 @@
  * in `analytics.events` and an AnalyticsEvent are the same thing.
  */
 export interface AnalyticsEvent {
+  /**
+   * The row's dedupe key, when you need to know it before the row is written:
+   * a consumer with an outbox gives the same id on every delivery attempt, so
+   * a row delivered twice is recognisable. A string of 1 to 128 characters,
+   * not blank, stored exactly as given. Leave it out (or null) for a random
+   * UUID. Anything else makes BigQuerySink reject the send, and nothing in
+   * that batch is written.
+   *
+   * Honoured by BigQuerySink only. createIngestHandler removes it from every
+   * request body, with or without the secret, so HttpSink refuses to send one.
+   */
+  event_id?: string | null
+  /**
+   * Whose row this is, in a table that keeps many tenants' events. Same rules
+   * as `event_id`: 1 to 128 characters, honoured by BigQuerySink only, removed
+   * by createIngestHandler, refused by HttpSink. Without one the row has no
+   * `tenant_id` key at all, so a table that lacks the column keeps taking rows.
+   */
+  tenant_id?: string | null
   /** Snake_case, past tense, product-agnostic: `signed_up`, `call_booked`. */
   event_name: string
   /** Your auth system's user id, once known. */
@@ -36,6 +55,8 @@ export interface AnalyticsRow {
   source: string
   created_at: string
   is_test: boolean
+  /** Present only when the event carried one. */
+  tenant_id?: string
 }
 
 /** Somewhere events go. Implement this to add a destination. */

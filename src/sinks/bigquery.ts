@@ -33,10 +33,38 @@ export function defaultDataset(): string {
   )
 }
 
+/** Longest `event_id` or `tenant_id` a caller may give. */
+const MAX_ID_LENGTH = 128
+
+/**
+ * An id the caller gave, exactly as given, or undefined when none was. An
+ * invalid one throws: a generated id written in its place would lose the
+ * caller's dedupe key without a sign, and a dropped tenant would write a row
+ * that belongs to nobody. The message leaves the value out, since it may end
+ * up in a log.
+ */
+function callerId(field: 'event_id' | 'tenant_id', value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const problem =
+    typeof value !== 'string'
+      ? `got type ${typeof value}`
+      : value.trim() === ''
+        ? 'got a blank one'
+        : value.length > MAX_ID_LENGTH
+          ? `got ${value.length} characters`
+          : undefined
+  if (problem) {
+    throw new Error(`${field} must be a string of 1 to ${MAX_ID_LENGTH} characters, ${problem}`)
+  }
+  return value as string
+}
+
+/** Throws when the event carries an invalid `event_id` or `tenant_id`. */
 export function buildRow(event: AnalyticsEvent): AnalyticsRow {
   const now = new Date().toISOString()
+  const tenantId = callerId('tenant_id', event.tenant_id)
   return {
-    event_id: randomUUID(),
+    event_id: callerId('event_id', event.event_id) ?? randomUUID(),
     event_name: event.event_name,
     user_id: event.user_id ?? null,
     anonymous_id: event.anonymous_id ?? null,
@@ -47,6 +75,9 @@ export function buildRow(event: AnalyticsEvent): AnalyticsRow {
     source: event.source ?? 'unknown',
     created_at: now,
     is_test: event.is_test ?? false,
+    // No key at all without a tenant: BigQuery rejects a row that names a
+    // column its table lacks, even when the value is null.
+    ...(tenantId === undefined ? {} : { tenant_id: tenantId }),
   }
 }
 
