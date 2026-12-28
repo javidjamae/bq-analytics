@@ -15,7 +15,7 @@ export interface BigQueryField {
 }
 
 export const EVENTS_SCHEMA: BigQueryField[] = [
-  { name: 'event_id', type: 'STRING', mode: 'REQUIRED', description: 'UUID dedupe key' },
+  { name: 'event_id', type: 'STRING', mode: 'REQUIRED', description: 'Dedupe key: a generated UUID, or the id the caller gave' },
   { name: 'event_name', type: 'STRING', mode: 'REQUIRED', description: 'Event name, e.g. quickstart_step_completed' },
   { name: 'user_id', type: 'STRING', mode: 'NULLABLE', description: 'Auth user ID, once known' },
   { name: 'anonymous_id', type: 'STRING', mode: 'NULLABLE', description: 'Client-side ID for pre-auth tracking' },
@@ -26,6 +26,7 @@ export const EVENTS_SCHEMA: BigQueryField[] = [
   { name: 'source', type: 'STRING', mode: 'NULLABLE', description: 'Event source: web, api-gateway, cron' },
   { name: 'created_at', type: 'TIMESTAMP', mode: 'REQUIRED', description: 'Server receipt time' },
   { name: 'is_test', type: 'BOOLEAN', mode: 'REQUIRED', description: 'True for test events — filter with WHERE NOT is_test' },
+  { name: 'tenant_id', type: 'STRING', mode: 'NULLABLE', description: 'Tenant the row belongs to, in a table shared by many' },
 ]
 
 /** Partitioning keeps a full-table scan off every query, and the bill down. */

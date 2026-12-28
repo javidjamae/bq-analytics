@@ -310,6 +310,66 @@ WHERE NOT e.is_test
 The funnel, attribution and active-users queries each carry a note showing the
 same change.
 
+## Event ids and tenants
+
+Two optional fields for server code that writes through `BigQuerySink`:
+
+```ts
+await analytics.track('order_placed', { plan: 'pro' }, {
+  event_id: outboxRow.id,           // your id, the same on every attempt
+  timestamp: outboxRow.created_at,  // ISO 8601; otherwise each attempt gets its own
+  tenant_id: 'tenant-a',            // whose row this is, in a shared table
+})
+```
+
+- **`event_id`** is the row's dedupe key. Give your own when an event can be
+  delivered twice, such as from an outbox that retries. Without one, each row
+  gets a random UUID.
+- **`tenant_id`** marks whose row it is, in a table that keeps many tenants'
+  events. Without one, the row has no `tenant_id` key at all.
+
+Each is a string of 1 to 128 characters, not blank, stored exactly as given.
+`null` and `undefined` mean "none given". Anything else makes the sink reject
+the whole batch before it is sent, so the tracker reports it through `onError`
+(or throws, with `throwOnError`). An invalid id is never swapped for a
+generated one, because that would lose your dedupe key without a sign.
+
+Nothing removes a duplicate for you: a row delivered twice is stored twice,
+under one id. Keep the first when you query:
+
+```sql
+SELECT * FROM `analytics.events`
+WHERE NOT is_test
+QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY created_at) = 1
+```
+
+The recipes in `sql/` do not do this, and they do not filter by tenant.
+
+**Only server code that calls the sink can set them.** `createIngestHandler`
+removes both from every event it receives, with or without the secret. A
+browser could otherwise overwrite the dedupe key or write rows as another
+tenant, and a shared secret does not say which tenant its holder may write for.
+That includes events sent with `HttpSink`: they are accepted, and land with a
+generated id and no tenant.
+
+### Existing tables
+
+A table created before `tenant_id` existed keeps working as long as you send
+no tenant. `event_id` needs no change. `provision.sh` leaves an existing table
+alone, so add the column yourself, on each dataset you use, before you send
+one:
+
+```sql
+ALTER TABLE `analytics.events` ADD COLUMN IF NOT EXISTS tenant_id STRING;
+```
+
+BigQuery refuses a row that names a column the table lacks, and every other row
+in that insert with it. The client throws a `PartialFailureError` whose
+`message` can be empty; the reasons are in its `errors`: `no such field:
+tenant_id.` on the row that carried the tenant, `stopped` on the rest. A table
+that is already taking inserts can go on answering this for a few minutes after
+the `ALTER` (about two in our test), so wait until a test row is accepted.
+
 ## Event naming
 
 The schema is generic on purpose, so the discipline has to live in convention.

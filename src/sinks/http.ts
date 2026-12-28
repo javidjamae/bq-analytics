@@ -15,6 +15,10 @@ export interface HttpSinkOptions {
  * Posts events to an ingestion endpoint instead of to BigQuery directly. This
  * is what every app that isn't the credential holder should use: one service
  * owns the GCP service account, everything else owns a URL and a secret.
+ *
+ * An event's `event_id` and `tenant_id` do not survive the trip:
+ * createIngestHandler removes both from every request, secret or not. A server
+ * that needs either writes through BigQuerySink.
  */
 export class HttpSink implements Sink {
   readonly name = 'http'

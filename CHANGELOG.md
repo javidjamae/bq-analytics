@@ -9,7 +9,23 @@ minor versions may still change the public API; the entries say so when they do.
 
 ## Unreleased
 
-_Nothing yet._
+### Added
+
+- **Caller-supplied `event_id`.** Optional on `AnalyticsEvent`. `BigQuerySink`
+  stores it exactly as given, so a consumer with an outbox can recognise a row
+  that was delivered twice. Without one, each row gets a random UUID as before.
+- **`tenant_id`.** Optional on `AnalyticsEvent`, and a new NULLABLE STRING
+  column in the schema, for a table that keeps many tenants' events. A row
+  without one has no `tenant_id` key, so existing tables keep taking rows
+  unchanged. To send one to an existing table, add the column first:
+  ``ALTER TABLE `analytics.events` ADD COLUMN IF NOT EXISTS tenant_id STRING``.
+
+Both must be strings of 1 to 128 characters, not blank. An invalid one makes
+`BigQuerySink` reject the batch, and `buildRow` throw, instead of writing a
+different id. `createIngestHandler` removes both from every request, with or
+without the secret, so only server code that calls the sink can set them.
+Nothing changes for a consumer that sends neither. See
+[Event ids and tenants](README.md#event-ids-and-tenants).
 
 ## 0.4.0 — 2026-11-18
 

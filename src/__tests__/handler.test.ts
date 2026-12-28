@@ -508,3 +508,46 @@ test('an onError that throws or rejects on a resolver failure still lets the eve
   ]
   assert.deepEqual(messages, [...expected('threw'), ...expected('rejected')])
 })
+
+test('event_id and tenant_id in a request body never reach the sink, with or without the secret', async () => {
+  const event = {
+    event_name: 'x',
+    event_id: 'forged-id',
+    tenant_id: 'someone-else',
+    user_id: 'u-1',
+    properties: { event_id: 'kept', tenant_id: 'kept' },
+  }
+  for (const [secret, resolveUserId, source] of [
+    [undefined, undefined, 'browser'],
+    [undefined, () => 'u-1', 'browser'],
+    [SECRET, undefined, 'web'],
+  ] as const) {
+    const sink = recordingSink()
+    const handler = createIngestHandler({ sink, secret: SECRET, allowPublic: true, resolveUserId })
+
+    const response = await handler(post({ events: [event, { ...event, event_id: '' }] }, secret))
+
+    assert.equal(response.status, 202)
+    // Everything else is untouched, including the same names inside properties.
+    const { event_id, tenant_id, ...rest } = event
+    assert.deepEqual(sink.events, [{ ...rest, source }, { ...rest, source }])
+  }
+})
+
+test('event_id and tenant_id are absent from the events a failed write reports', async () => {
+  const reported: AnalyticsEvent[] = []
+  const handler = createIngestHandler({
+    sink: {
+      name: 'broken',
+      async send() {
+        throw new Error('insert failed')
+      },
+    },
+    secret: SECRET,
+    onError: (_error, { events }) => reported.push(...events),
+  })
+
+  await handler(post({ events: [{ event_name: 'x', event_id: 'e', tenant_id: 't' }] }, SECRET))
+
+  assert.deepEqual(reported, [{ event_name: 'x', source: 'web' }])
+})
