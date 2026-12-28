@@ -380,7 +380,8 @@ in that insert with it. The client throws a `PartialFailureError` whose
 `message` can be empty; the reasons are in its `errors`: `no such field:
 tenant_id.` on the row that carried the tenant, `stopped` on the rest. A table
 that is already taking inserts can go on answering this for a few minutes after
-the `ALTER` (30 seconds to 2 minutes in our runs), so wait until a test row is accepted.
+the `ALTER` (30 seconds to 2 minutes in our runs), so wait until a test row is
+accepted.
 
 ## Event naming
 

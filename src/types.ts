@@ -18,8 +18,8 @@ export interface AnalyticsEvent {
   /**
    * Whose row this is, in a table that keeps many tenants' events. Same rules
    * as `event_id`: 1 to 128 characters, honoured by BigQuerySink only, removed
-   * by createIngestHandler, refused by HttpSink. Without one the row has no `tenant_id` key at all,
-   * so a table that lacks the column keeps taking rows.
+   * by createIngestHandler, refused by HttpSink. Without one the row has no
+   * `tenant_id` key at all, so a table that lacks the column keeps taking rows.
    */
   tenant_id?: string | null
   /** Snake_case, past tense, product-agnostic: `signed_up`, `call_booked`. */

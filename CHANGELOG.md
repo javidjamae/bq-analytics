@@ -25,7 +25,13 @@ Both must be strings of 1 to 128 characters, not blank. An invalid one makes
 different id. `createIngestHandler` removes both from every request, with or
 without the secret, so only server code that calls the sink can set them, and
 `HttpSink` rejects a send that carries either.
-Nothing changes for a consumer that sends neither. See
+Nothing changes for a consumer that sends neither.
+
+**Before upgrading**, check whether your events already carry a top-level
+`event_id` or `tenant_id`. 0.4.0 ignored both, and TypeScript does not flag an
+extra key on an event built elsewhere and passed in. They now take effect: a
+`tenant_id` sent to a table without the column fails the whole insert, and
+`HttpSink` refuses either. Add the column first, or drop the keys. See
 [Event ids and tenants](README.md#event-ids-and-tenants).
 
 ## 0.4.0 — 2026-11-18
