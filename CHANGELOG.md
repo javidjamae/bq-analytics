@@ -9,6 +9,10 @@ minor versions may still change the public API; the entries say so when they do.
 
 ## Unreleased
 
+_Nothing yet._
+
+## 0.5.0 — 2026-12-28
+
 ### Added
 
 - **Caller-supplied `event_id`.** Optional on `AnalyticsEvent`. `BigQuerySink`
