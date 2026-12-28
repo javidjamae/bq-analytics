@@ -227,6 +227,28 @@ test('HttpSink raises a non-2xx response rather than reporting success', async (
   await assert.rejects(() => sink.send([{ event_name: 'x' }]), /500/)
 })
 
+test('HttpSink refuses an event_id or tenant_id, which the endpoint would drop, before posting', async () => {
+  let posts = 0
+  const sink = new HttpSink({
+    url: 'https://example.test/api/events',
+    fetchImpl: (async () => {
+      posts++
+      return new Response('{}', { status: 202 })
+    }) as typeof fetch,
+  })
+
+  for (const field of ['event_id', 'tenant_id']) {
+    await assert.rejects(
+      () => sink.send([{ event_name: 'a' }, { event_name: 'b', [field]: 'v' }]),
+      new RegExp(`cannot deliver ${field}`)
+    )
+  }
+  assert.equal(posts, 0)
+
+  await sink.send([{ event_name: 'a', event_id: null, tenant_id: undefined }])
+  assert.equal(posts, 1)
+})
+
 test('HttpSink sends the shared secret and the event envelope', async () => {
   let seenHeader: string | null = null
   let seenBody: unknown = null

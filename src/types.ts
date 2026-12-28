@@ -12,13 +12,13 @@ export interface AnalyticsEvent {
    * that batch is written.
    *
    * Honoured by BigQuerySink only. createIngestHandler removes it from every
-   * request body, with or without the secret, so it does not survive HttpSink.
+   * request body, with or without the secret, so HttpSink refuses to send one.
    */
   event_id?: string | null
   /**
    * Whose row this is, in a table that keeps many tenants' events. Same rules
    * as `event_id`: 1 to 128 characters, honoured by BigQuerySink only, removed
-   * by createIngestHandler. Without one the row has no `tenant_id` key at all,
+   * by createIngestHandler, refused by HttpSink. Without one the row has no `tenant_id` key at all,
    * so a table that lacks the column keeps taking rows.
    */
   tenant_id?: string | null

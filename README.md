@@ -360,8 +360,9 @@ The recipes in `sql/` do not do this, and they do not filter by tenant.
 removes both from every event it receives, with or without the secret. A
 browser could otherwise overwrite the dedupe key or write rows as another
 tenant, and a shared secret does not say which tenant its holder may write for.
-That includes events sent with `HttpSink`: they are accepted, and land with a
-generated id and no tenant.
+A request that carries them is still accepted, and its rows land with a
+generated id and no tenant. `HttpSink` refuses to send an event that has
+either, so a server that uses it finds out instead of losing them.
 
 ### Existing tables
 
@@ -379,7 +380,7 @@ in that insert with it. The client throws a `PartialFailureError` whose
 `message` can be empty; the reasons are in its `errors`: `no such field:
 tenant_id.` on the row that carried the tenant, `stopped` on the rest. A table
 that is already taking inserts can go on answering this for a few minutes after
-the `ALTER` (one to two in our runs), so wait until a test row is accepted.
+the `ALTER` (30 seconds to 2 minutes in our runs), so wait until a test row is accepted.
 
 ## Event naming
 

@@ -23,7 +23,8 @@ minor versions may still change the public API; the entries say so when they do.
 Both must be strings of 1 to 128 characters, not blank. An invalid one makes
 `BigQuerySink` reject the batch, and `buildRow` throw, instead of writing a
 different id. `createIngestHandler` removes both from every request, with or
-without the secret, so only server code that calls the sink can set them.
+without the secret, so only server code that calls the sink can set them, and
+`HttpSink` rejects a send that carries either.
 Nothing changes for a consumer that sends neither. See
 [Event ids and tenants](README.md#event-ids-and-tenants).
 
