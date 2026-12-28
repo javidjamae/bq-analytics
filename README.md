@@ -315,11 +315,18 @@ same change.
 Two optional fields for server code that writes through `BigQuerySink`:
 
 ```ts
-await analytics.track('order_placed', { plan: 'pro' }, {
+const outbox = createTracker({
+  sink: new BigQuerySink(),
+  source: 'outbox',
+  throwOnError: true, // or a failed write looks delivered, and is never retried
+})
+
+await outbox.track('order_placed', { plan: 'pro' }, {
   event_id: outboxRow.id,           // your id, the same on every attempt
   timestamp: outboxRow.created_at,  // ISO 8601; otherwise each attempt gets its own
   tenant_id: 'tenant-a',            // whose row this is, in a shared table
 })
+// only now mark the outbox row delivered
 ```
 
 - **`event_id`** is the row's dedupe key. Give your own when an event can be
@@ -342,6 +349,10 @@ SELECT * FROM `analytics.events`
 WHERE NOT is_test
 QUALIFY ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY created_at) = 1
 ```
+
+That query needs ids that are unique across the whole table. If two tenants
+can produce the same id (each with its own sequence, say), use
+`PARTITION BY tenant_id, event_id`, or one tenant's event hides the other's.
 
 The recipes in `sql/` do not do this, and they do not filter by tenant.
 
